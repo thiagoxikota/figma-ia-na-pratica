@@ -1,0 +1,17 @@
+{
+  "collection": "Workshop Tokens",
+  "mode": "Light",
+  "variables": [
+    { "name": "color/brand-primary", "type": "COLOR", "value": "#c8352b" },
+    { "name": "color/surface", "type": "COLOR", "value": "#ffffff" },
+    { "name": "color/surface-alt", "type": "COLOR", "value": "#f5f3f0" },
+    { "name": "color/text", "type": "COLOR", "value": "#1f1c1a" },
+    { "name": "color/text-muted", "type": "COLOR", "value": "#6c665f" },
+    { "name": "space/1", "type": "FLOAT", "value": 8 },
+    { "name": "space/2", "type": "FLOAT", "value": 16 },
+    { "name": "space/4", "type": "FLOAT", "value": 32 },
+    { "name": "radius/button", "type": "FLOAT", "value": 12 },
+    { "name": "font/heading", "type": "STRING", "value": "Sora" },
+    { "name": "font/body", "type": "STRING", "value": "Inter" }
+  ]
+}

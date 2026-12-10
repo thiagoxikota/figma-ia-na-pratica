@@ -1,0 +1,57 @@
+# Workflow de pull request: o design system vira gabarito. Código que não bate não entra.
+#
+# Como usar no seu projeto:
+#   1. Copie este arquivo para .github/workflows/design-system.yml
+#   2. Copie testes/check-ds.mjs para scripts/check-ds.mjs
+#   3. Coloque tokens.json (exportado das variáveis do Figma) e stylelint.config.mjs na raiz
+#   4. Ajuste PAGINA e TOKENS abaixo se os seus arquivos tiverem outro nome
+#   5. No GitHub: Settings > Branches > regra para main > exija o check "design-system" para fazer merge
+#
+# Nesta pasta (boas-praticas/ci) o arquivo não roda: o GitHub só executa o que está em .github/workflows/.
+
+name: design-system
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  PAGINA: index.html
+  TOKENS: tokens.json
+
+jobs:
+  design-system:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: check-ds (cores, fontes, links, variáveis)
+        run: node scripts/check-ds.mjs "$PAGINA" "$TOKENS"
+
+      - name: Stylelint (cor literal fora do :root)
+        run: |
+          npm install --no-save --no-audit --no-fund stylelint postcss-html
+          npx stylelint "**/*.{css,html}"
+
+      # Opcional: snapshot visual em 390 e 1440 px.
+      # Antes de ligar, gere as referências no Linux e faça commit delas
+      # (npx playwright test --update-snapshots, rodando num container ou no próprio CI).
+      #
+      # - name: Playwright (snapshot visual)
+      #   run: |
+      #     npm install --no-save --no-audit --no-fund @playwright/test
+      #     npx playwright install --with-deps chromium
+      #     npx playwright test
+      #
+      # - name: Guarda o relatório quando falha
+      #   if: failure()
+      #   uses: actions/upload-artifact@v4
+      #   with:
+      #     name: playwright-report
+      #     path: playwright-report/

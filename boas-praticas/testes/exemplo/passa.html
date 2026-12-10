@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seu Nome</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Sora:wght@600&display=swap" rel="stylesheet">
+<style>
+  /* Exemplo que PASSA no check-ds: toda cor mora no :root e vem do tokens.example.json. */
+  :root {
+    --color-brand-primary: #c8352b;
+    --color-surface: #ffffff;
+    --color-surface-alt: #f5f3f0;
+    --color-text: #1f1c1a;
+    --color-text-muted: #6c665f;
+    --space-1: 8px;
+    --space-2: 16px;
+    --space-4: 32px;
+    --radius-button: 12px;
+    --font-heading: Sora, sans-serif;
+    --font-body: Inter, system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-family: var(--font-body);
+  }
+  .hero {
+    min-height: 100vh;
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 96px 120px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--space-4);
+  }
+  h1 { font-family: var(--font-heading); font-size: clamp(48px, 7vw, 104px); line-height: 1; }
+  .titulo { font-family: var(--font-heading); font-size: clamp(26px, 2.8vw, 40px); color: var(--color-brand-primary); }
+  .bio { max-width: 40ch; font-size: 20px; line-height: 1.5; color: var(--color-text-muted); }
+  .acoes { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); align-items: center; }
+  .botao {
+    background: var(--color-text);
+    color: var(--color-surface);
+    padding: 14px 28px;
+    min-height: 44px;
+    border-radius: var(--radius-button);
+    text-decoration: none;
+    font-weight: 600;
+  }
+  .link { color: var(--color-text); font-weight: 600; }
+  a:focus-visible { outline: 2px solid var(--color-brand-primary); outline-offset: 4px; }
+  @media (max-width: 860px) {
+    .hero { padding: 56px 24px; }
+  }
+</style>
+</head>
+<body>
+<main class="hero">
+  <h1>Seu Nome</h1>
+  <p class="titulo">Product designer</p>
+  <p class="bio">Desenho produtos digitais claros e úteis, da pesquisa ao detalhe da interface.</p>
+  <div class="acoes">
+    <a class="botao" href="mailto:seu@email.com">Fale comigo</a>
+    <a class="link" href="https://www.linkedin.com/in/seu-perfil">Ver meu LinkedIn</a>
+  </div>
+</main>
+</body>
+</html>

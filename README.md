@@ -6,6 +6,8 @@ Do seu Figma ao primeiro site. Workshop do Thiago Xikota no Fora do Frame, uma e
 
 É para designer. Você não precisa programar. Precisa dar regra.
 
+> **Depois do workshop:** testes, CI, DESIGN.md, skills e o checklist anti-slop estão em [`boas-praticas/`](boas-praticas/).
+
 
 ## O que você leva
 
