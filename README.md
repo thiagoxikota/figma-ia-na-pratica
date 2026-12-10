@@ -2,6 +2,8 @@
 
 Do seu Figma ao primeiro site. Workshop do Thiago Xikota no Fora do Frame, uma experiência UXFor. Quarta, 18/11/2026, das 18h00 às 19h40, na Digital College Aldeota, Fortaleza.
 
+> **Vai ao TDC Experience Porto Alegre (quinta, 10/12/2026, 17h às 18h30)?** Siga o guia do dia em https://tdc.thiagoxikota.com/. Este README é da edição de Fortaleza: os trechos sobre mesa das 17h30, voluntários e sala da Digital College não valem no TDC. Os prompts e o kit são os mesmos.
+
 É para designer. Você não precisa programar. Precisa dar regra.
 
 
