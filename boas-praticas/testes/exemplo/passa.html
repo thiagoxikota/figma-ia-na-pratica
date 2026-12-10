@@ -16,7 +16,7 @@
     --space-1: 8px;
     --space-2: 16px;
     --space-4: 32px;
-    --radius-button: 12px;
+    --radius-button: 12px; /* raio do botão no frame */
     --font-heading: Sora, sans-serif;
     --font-body: Inter, system-ui, sans-serif;
   }
@@ -30,7 +30,7 @@
     min-height: 100vh;
     max-width: 1440px;
     margin: 0 auto;
-    padding: 96px 120px;
+    padding: 96px 120px; /* margens do frame Minha hero */
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -40,16 +40,22 @@
   .titulo { font-family: var(--font-heading); font-size: clamp(26px, 2.8vw, 40px); color: var(--color-brand-primary); }
   .bio { max-width: 40ch; font-size: 20px; line-height: 1.5; color: var(--color-text-muted); }
   .acoes { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); align-items: center; }
+  .acoes a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 600;
+  }
   .botao {
     background: var(--color-text);
     color: var(--color-surface);
-    padding: 14px 28px;
-    min-height: 44px;
+    padding: var(--space-2) var(--space-4);
     border-radius: var(--radius-button);
     text-decoration: none;
-    font-weight: 600;
   }
-  .link { color: var(--color-text); font-weight: 600; }
+  .botao:hover { background: var(--color-brand-primary); }
+  .link { color: var(--color-text); text-underline-offset: 4px; }
+  .link:hover { text-decoration-thickness: 2px; }
   a:focus-visible { outline: 2px solid var(--color-brand-primary); outline-offset: 4px; }
   @media (max-width: 860px) {
     .hero { padding: 56px 24px; }
@@ -62,8 +68,8 @@
   <p class="titulo">Product designer</p>
   <p class="bio">Desenho produtos digitais claros e úteis, da pesquisa ao detalhe da interface.</p>
   <div class="acoes">
-    <a class="botao" href="mailto:seu@email.com">Fale comigo</a>
-    <a class="link" href="https://www.linkedin.com/in/seu-perfil">Ver meu LinkedIn</a>
+    <a class="botao" href="mailto:contato@seunome.example">Fale comigo</a>
+    <a class="link" href="https://github.com/thiagoxikota/figma-ia-na-pratica">Ver o kit no GitHub</a>
   </div>
 </main>
 </body>

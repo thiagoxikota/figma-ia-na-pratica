@@ -1,4 +1,5 @@
 // visual.spec.ts: snapshot visual da página em 390 px (celular) e 1440 px (desktop).
+// Fotografa só o estado padrão. Hover, foco, erro e vazio pedem teste próprio ou revisão à mão.
 //
 // Instale no projeto:   npm install --save-dev @playwright/test
 //                       npx playwright install chromium
@@ -26,7 +27,7 @@ for (const { nome, largura, altura } of larguras) {
   test.describe(`${nome} (${largura} px)`, () => {
     test.beforeEach(async ({ page }) => {
       await page.setViewportSize({ width: largura, height: altura });
-      await page.goto(pagina);
+      await page.goto(pagina, { waitUntil: 'networkidle' }); // espera o Google Fonts baixar
       await page.evaluate(() => document.fonts.ready);
     });
 

@@ -1,37 +1,57 @@
 #!/usr/bin/env node
-// check-ds.mjs: confere um index.html contra os tokens do design system.
+// check-ds.mjs: confere uma página contra os tokens do design system.
+// Os 5 itens são os do Prompt 3 do workshop: Variáveis, Fontes, Textos, Links, Celular.
 //
-// Uso:   node check-ds.mjs [index.html] [tokens.json]
-// Sai com código 0 quando tudo passa e 1 quando algo falha. Sem dependências (Node 18+).
+// Uso:
+//   node check-ds.mjs [index.html] [tokens.json] [--fontes Sora,Inter] [--pesos 400,600] [--textos textos.txt]
 //
-// Quatro verificações:
-//   1. cores      nenhuma cor literal (hex, rgb, hsl, oklch...) fora do :root;
-//                 dentro do :root, só valores que existem no tokens.json
-//   2. fontes     font-family só com as famílias dos tokens (mais as genéricas: sans-serif, system-ui...)
-//   3. links      todo <a> com href real: nada de href ausente, vazio, "#" ou "javascript:"
-//   4. variáveis  todo var(--x) usado precisa estar declarado em algum lugar do CSS
+// Sem argumentos, lê index.html e tokens.json da pasta atual (o comando do Prompt 3b).
+// Aceita também um arquivo .css no lugar do HTML. Folhas locais em <link rel="stylesheet"> são lidas.
+// Sai com 0 quando nada falha, 1 quando algo falha e 2 quando falta arquivo. Sem dependências (Node 18+).
 //
-// tokens.json aceita três formatos:
-//   a) { "variables": [ { "name": "color/brand-primary", "type": "COLOR", "value": "#c8352b" } ] }
-//   b) { "color/brand-primary": "#c8352b", "font/heading": "Sora" }
-//   c) DTCG aninhado: { "color": { "brand-primary": { "$type": "color", "$value": "#c8352b" } } }
-// Fontes vêm de tokens com "font" no nome (ou $type fontFamily) e valor em texto.
+//   1. Variáveis  nenhuma cor literal (hex, rgb, hsl, oklch, color-mix...) fora do :root;
+//                 no :root, cada variável de cor tem o nome e o valor de um token;
+//                 todo var(--x) sem fallback aponta para uma variável declarada
+//   2. Fontes     font-family só com as famílias permitidas (tokens com "font" no nome ou --fontes);
+//                 com --pesos, font-weight só com esses pesos. Tamanho não é conferido (ver README)
+//   3. Textos     com --textos (um texto do frame por linha), cada texto do frame está na página
+//                 e a página não tem texto que não está no frame
+//   4. Links      todo <a> com destino real: sem href vazio, "#" solto, javascript: ou texto de modelo
+//   5. Celular    leitura estática do CSS: meta viewport e nenhuma largura fixa acima de 390 px
+//                 fora de @media. A prova completa é o visual.spec.ts (scrollWidth em 390 px)
+//
+// tokens.json aceita:
+//   a) o que o Figma exporta: { "variables": [ { "name": "color/brand-primary", "type": "COLOR", "value": "#c8352b" } ] }
+//   b) mapa simples: { "color/brand-primary": "#c8352b" }
+//   c) DTCG: { "color": { "brand-primary": { "$type": "color", "$value": "#c8352b" } } },
+//      com aliases ("{color.red.600}") e cor em objeto ({ "colorSpace": "srgb", "components": [...] })
+// Nome do token vira variável CSS assim: color/brand-primary -> --color-brand-primary (ou --brand-primary).
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
+import { dirname, resolve, relative } from 'node:path';
 
-const [arqHtml = 'index.html', arqTokens = 'tokens.json'] = process.argv.slice(2);
+// ---------- argumentos ----------
+
+const args = process.argv.slice(2);
+const opcoes = {};
+const posicionais = [];
+for (let i = 0; i < args.length; i++) {
+  if (args[i].startsWith('--')) opcoes[args[i].slice(2)] = args[++i] ?? '';
+  else posicionais.push(args[i]);
+}
+const [arqPagina = 'index.html', arqTokens = 'tokens.json'] = posicionais;
+const lista = (txt) => (txt ? txt.split(',').map((s) => s.trim()).filter(Boolean) : []);
 
 function ler(caminho) {
   try {
     return readFileSync(caminho, 'utf8');
   } catch {
     console.error(`Não achei o arquivo: ${caminho}`);
-    console.error('Uso: node check-ds.mjs [index.html] [tokens.json]');
+    console.error('Uso: node check-ds.mjs [index.html] [tokens.json] [--fontes Sora,Inter] [--pesos 400,600] [--textos textos.txt]');
     process.exit(2);
   }
 }
 
-const html = ler(arqHtml);
 let tokensBrutos;
 try {
   tokensBrutos = JSON.parse(ler(arqTokens));
@@ -39,6 +59,8 @@ try {
   console.error(`tokens.json inválido: ${e.message}`);
   process.exit(2);
 }
+const pagina = ler(arqPagina);
+const ehCss = /\.css$/i.test(arqPagina);
 
 // ---------- tokens ----------
 
@@ -50,18 +72,40 @@ function achatar(obj, prefixo = '', saida = []) {
   for (const [chave, valor] of Object.entries(obj ?? {})) {
     if (chave.startsWith('$')) continue;
     const nome = prefixo ? `${prefixo}/${chave}` : chave;
-    if (valor && typeof valor === 'object' && '$value' in valor) {
-      saida.push({ name: nome, type: valor.$type, value: valor.$value });
-    } else if (valor && typeof valor === 'object') {
-      achatar(valor, nome, saida);
-    } else {
-      saida.push({ name: nome, type: undefined, value: valor });
-    }
+    if (valor && typeof valor === 'object' && '$value' in valor) saida.push({ name: nome, type: valor.$type, value: valor.$value });
+    else if (valor && typeof valor === 'object' && !Array.isArray(valor)) achatar(valor, nome, saida);
+    else saida.push({ name: nome, type: undefined, value: valor });
   }
   return saida;
 }
 
 const tokens = achatar(tokensBrutos);
+const porNome = new Map(tokens.map((t) => [t.name.replace(/\./g, '/'), t]));
+
+function resolverAlias(valor, profundidade = 0) {
+  if (typeof valor !== 'string' || profundidade > 10) return valor;
+  const m = valor.trim().match(/^\{([^}]+)\}$/);
+  if (!m) return valor;
+  const alvo = porNome.get(m[1].replace(/\./g, '/'));
+  return alvo ? resolverAlias(alvo.value, profundidade + 1) : valor;
+}
+
+const dois = (n) => Math.round(Math.min(255, Math.max(0, n))).toString(16).padStart(2, '0');
+
+function corDeObjeto(v) {
+  if (v && typeof v === 'object') {
+    if (typeof v.hex === 'string' && (v.alpha === undefined || v.alpha === 1)) return v.hex;
+    if ((v.colorSpace ?? 'srgb') === 'srgb' && Array.isArray(v.components)) {
+      const a = v.alpha ?? 1;
+      return '#' + v.components.map((c) => dois(c * 255)).join('') + (a === 1 ? '' : dois(a * 255));
+    }
+    if ('r' in v && 'g' in v && 'b' in v) {
+      const a = v.a ?? 1;
+      return '#' + [v.r, v.g, v.b].map((c) => dois(c * 255)).join('') + (a === 1 ? '' : dois(a * 255));
+    }
+  }
+  return v;
+}
 
 function normalizarCor(txt) {
   const s = String(txt).trim().toLowerCase().replace(/\s*([(),/])\s*/g, '$1').replace(/\s+/g, ' ');
@@ -74,68 +118,78 @@ function normalizarCor(txt) {
   }
   m = s.match(/^rgba?\((\d+)[, ](\d+)[, ](\d+)(?:[,/]([\d.]+%?))?\)$/);
   if (m) {
-    const alfa = m[4] === undefined ? 1 : m[4].endsWith('%') ? parseFloat(m[4]) / 100 : parseFloat(m[4]);
-    const hex = '#' + [m[1], m[2], m[3]].map((n) => Number(n).toString(16).padStart(2, '0')).join('');
-    return alfa === 1 ? hex : `${hex}@${alfa}`;
+    const a = m[4] === undefined ? 1 : m[4].endsWith('%') ? parseFloat(m[4]) / 100 : parseFloat(m[4]);
+    return '#' + [m[1], m[2], m[3]].map((n) => dois(Number(n))).join('') + (a === 1 ? '' : dois(a * 255));
   }
   return s;
 }
 
-const RE_COR_EXATA = /^(#[0-9a-f]{3,8}|(rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(.*\))$/i;
-const coresDosTokens = new Set(
-  tokens
-    .filter((t) => typeof t.value === 'string' && (RE_COR_EXATA.test(t.value.trim()) || /color/i.test(t.type ?? '')))
-    .map((t) => normalizarCor(t.value)),
-);
+const RE_COR_EXATA = /^(#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(.*\))$/i;
+const corDoToken = new Map(); // --nome-css -> cor normalizada
+for (const t of tokens) {
+  const valor = corDeObjeto(resolverAlias(t.value));
+  if (typeof valor !== 'string') continue;
+  if (!(RE_COR_EXATA.test(valor.trim()) || /color/i.test(t.type ?? ''))) continue;
+  const partes = t.name.replace(/\./g, '/').split('/').map((p) => p.trim().toLowerCase().replace(/\s+/g, '-'));
+  const cor = normalizarCor(valor);
+  corDoToken.set('--' + partes.join('-'), cor);
+  if (partes.length > 1) corDoToken.set('--' + partes.slice(1).join('-'), cor);
+}
 
 const GENERICAS = [
   'serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui', 'ui-serif', 'ui-sans-serif',
   'ui-monospace', 'ui-rounded', 'math', 'emoji', 'fangsong', '-apple-system', 'blinkmacsystemfont',
   'inherit', 'initial', 'unset', 'revert', 'revert-layer',
 ];
+const tirarAspas = (f) => f.trim().replace(/^["']|["']$/g, '');
 const fontesDosTokens = tokens
-  .filter((t) => typeof t.value === 'string' && (/font/i.test(t.name) || /fontfamily/i.test(t.type ?? '')))
-  .flatMap((t) => t.value.split(','))
-  .map((f) => f.trim().replace(/^["']|["']$/g, ''))
-  .filter((f) => f && !GENERICAS.includes(f.toLowerCase()));
-const fontesPermitidas = new Set([...fontesDosTokens.map((f) => f.toLowerCase()), ...GENERICAS]);
+  .map((t) => ({ ...t, value: resolverAlias(t.value) }))
+  .filter((t) => typeof t.value === 'string' && (/font/i.test(t.name) || /fontfamily/i.test(t.type ?? '')) && !/size|weight|height|spacing/i.test(t.name))
+  .flatMap((t) => t.value.split(','));
+const fontesPermitidas = [...new Set([...fontesDosTokens, ...lista(opcoes.fontes)].map(tirarAspas))].filter(
+  (f) => f && !GENERICAS.includes(f.toLowerCase()),
+);
+const fontesOk = new Set([...fontesPermitidas.map((f) => f.toLowerCase()), ...GENERICAS]);
+const pesosPermitidos = lista(opcoes.pesos);
 
-// ---------- utilidades de posição ----------
+// ---------- fontes de CSS ----------
 
-const inicioDeLinha = [0];
-for (let i = 0; i < html.length; i++) if (html[i] === '\n') inicioDeLinha.push(i + 1);
-function linhaDe(pos) {
-  let lo = 0;
-  let hi = inicioDeLinha.length - 1;
-  while (lo < hi) {
-    const meio = (lo + hi + 1) >> 1;
-    if (inicioDeLinha[meio] <= pos) lo = meio;
-    else hi = meio - 1;
-  }
-  return lo + 1;
+const apagar = (txt, re) => txt.replace(re, (m) => m.replace(/[^\n]/g, ' '));
+
+function indiceDeLinhas(texto) {
+  const inicios = [0];
+  for (let i = 0; i < texto.length; i++) if (texto[i] === '\n') inicios.push(i + 1);
+  return (pos) => {
+    let lo = 0;
+    let hi = inicios.length - 1;
+    while (lo < hi) {
+      const meio = (lo + hi + 1) >> 1;
+      if (inicios[meio] <= pos) lo = meio;
+      else hi = meio - 1;
+    }
+    return lo + 1;
+  };
 }
 
-// Troca comentários por espaços do mesmo tamanho, para as posições continuarem certas.
-const apagar = (txt, re) => txt.replace(re, (m) => m.replace(/[^\n]/g, ' '));
-const semComentarioHtml = apagar(html, /<!--[\s\S]*?-->/g);
-
-// ---------- coleta das declarações CSS ----------
-// Cada declaração: { prop, valor, pos (no html), noRoot }
-
-const declaracoes = [];
+const linhaDaPagina = indiceDeLinhas(pagina);
+const htmlLimpo = ehCss ? '' : apagar(pagina, /<!--[\s\S]*?-->/g);
+const declaracoes = []; // { prop, valor, valorSemTexto, onde, noRoot, emRoot, media }
 const RE_DECL = /([-\w]+)\s*:\s*([^;{}]+?)\s*(?=;|}|$)/g;
 
-function trechosRoot(css) {
+// Troca strings e url(...) por espaços: cor dentro de texto ou endereço não conta.
+const semTextos = (v) => apagar(apagar(v, /url\([^)]*\)/gi), /"[^"]*"|'[^']*'/g);
+
+function blocos(css, reAbertura) {
   const faixas = [];
-  const re = /(^|[},\s])(:root|html)\s*\{/g;
   let m;
-  while ((m = re.exec(css))) {
+  reAbertura.lastIndex = 0;
+  while ((m = reAbertura.exec(css))) {
     const abre = m.index + m[0].length - 1;
     let nivel = 0;
     for (let i = abre; i < css.length; i++) {
       if (css[i] === '{') nivel++;
       else if (css[i] === '}' && --nivel === 0) {
-        faixas.push([abre, i]);
+        faixas.push({ abre, fecha: i, texto: m[0] });
         break;
       }
     }
@@ -143,131 +197,220 @@ function trechosRoot(css) {
   return faixas;
 }
 
-function lerCss(css, base, estiloInline = false) {
+function nivelEm(css, pos, abre) {
+  let nivel = 0;
+  for (let i = abre; i < pos; i++) {
+    if (css[i] === '{') nivel++;
+    else if (css[i] === '}') nivel--;
+  }
+  return nivel;
+}
+
+function lerCss(css, base, linhaDe, arquivo, inline = false) {
   const limpo = apagar(css, /\/\*[\s\S]*?\*\//g);
-  const roots = estiloInline ? [] : trechosRoot(limpo);
+  const roots = inline ? [] : blocos(limpo, /(?:^|[},;\s])(?::root|html)\s*\{/g);
+  const medias = inline ? [] : blocos(limpo, /@media[^{]*\{/g);
   let m;
   RE_DECL.lastIndex = 0;
   while ((m = RE_DECL.exec(limpo))) {
-    // ignora seletores como a:hover { e condições como (max-width: 860px) {
-    const depois = limpo.slice(m.index + m[0].length).trimStart()[0];
-    if (depois === '{') continue;
+    if (limpo.slice(m.index + m[0].length).trimStart()[0] === '{') continue; // seletor ou condição
     const pos = m.index;
+    const root = roots.find((r) => pos > r.abre && pos < r.fecha);
     declaracoes.push({
-      prop: m[1].toLowerCase(),
+      prop: m[1].startsWith('--') ? m[1] : m[1].toLowerCase(),
       valor: m[2],
-      pos: base + pos,
-      noRoot: roots.some(([a, b]) => pos > a && pos < b),
+      valorSemTexto: semTextos(m[2]),
+      onde: `${arquivo}:${linhaDe(base + pos)}`,
+      emRoot: Boolean(root),
+      noRoot: Boolean(root) && nivelEm(limpo, pos, root.abre) === 1, // direto no :root, não aninhado
+      media: medias.find((r) => pos > r.abre && pos < r.fecha)?.texto ?? null,
     });
   }
 }
 
-for (const m of semComentarioHtml.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) {
-  lerCss(m[1], m.index + m[0].indexOf('>') + 1);
-}
-for (const m of semComentarioHtml.matchAll(/\sstyle\s*=\s*(["'])([\s\S]*?)\1/gi)) {
-  lerCss(m[2], m.index + m[0].indexOf(m[1]) + 1, true);
-}
-
-// Atributos de cor no HTML (fill, stroke, color, bgcolor) também contam como cor solta.
-const atributosDeCor = [];
-for (const m of semComentarioHtml.matchAll(/\s(fill|stroke|color|bgcolor)\s*=\s*(["'])([^"']*)\2/gi)) {
-  atributosDeCor.push({ attr: m[1], valor: m[3], pos: m.index + 1 });
+const nomePagina = relative(process.cwd(), resolve(arqPagina)) || arqPagina;
+let fontesDeCss = 0;
+if (ehCss) {
+  lerCss(pagina, 0, linhaDaPagina, nomePagina);
+  fontesDeCss++;
+} else {
+  for (const m of htmlLimpo.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) {
+    lerCss(m[1], m.index + m[0].indexOf('>') + 1, linhaDaPagina, nomePagina);
+    fontesDeCss++;
+  }
+  for (const m of htmlLimpo.matchAll(/<[a-z][^>]*?\sstyle\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi)) {
+    const valor = m[1] ?? m[2] ?? m[3];
+    lerCss(valor, m.index + m[0].length - valor.length - (m[3] ? 0 : 1), linhaDaPagina, nomePagina, true);
+    fontesDeCss++;
+  }
+  for (const m of htmlLimpo.matchAll(/<link\b[^>]*>/gi)) {
+    if (!/rel\s*=\s*["']?stylesheet/i.test(m[0])) continue;
+    const href = m[0].match(/href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+    const alvo = href && (href[1] ?? href[2] ?? href[3]);
+    if (!alvo || /^(https?:)?\/\//i.test(alvo)) continue; // folha remota (Google Fonts etc.) não é lida
+    const local = resolve(dirname(arqPagina), alvo.replace(/^\//, '').split(/[?#]/)[0]);
+    if (!existsSync(local)) continue;
+    const css = readFileSync(local, 'utf8');
+    lerCss(css, 0, indiceDeLinhas(css), relative(process.cwd(), local));
+    fontesDeCss++;
+  }
 }
 
 // ---------- verificações ----------
 
 const resultados = [];
-function registrar(nome, descricao, falhas) {
-  resultados.push({ nome, descricao, falhas });
-}
-const linha = (pos) => `linha ${linhaDe(pos)}`;
+const registrar = (nome, descricao, falhas, pulado = null) => resultados.push({ nome, descricao, falhas, pulado });
 
-// 1. cores
+// 1. Variáveis
 {
-  const RE_COR = /#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\([^)]*\)/g;
+  const RE_COR = /#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix)\([^)]*\)/g;
   const falhas = [];
+  if (fontesDeCss === 0) falhas.push(`${nomePagina}: nenhum CSS encontrado para conferir`);
   for (const d of declaracoes) {
-    for (const cor of d.valor.match(RE_COR) ?? []) {
-      if (!d.noRoot) {
-        falhas.push(`${linha(d.pos)}: ${d.prop}: ${d.valor}  (cor solta ${cor} fora do :root; use var(--token))`);
-      } else if (!coresDosTokens.has(normalizarCor(cor))) {
-        falhas.push(`${linha(d.pos)}: ${d.prop}: ${d.valor}  (no :root, mas ${cor} não existe no ${arqTokens})`);
+    for (const cor of d.valorSemTexto.match(RE_COR) ?? []) {
+      if (!d.noRoot || !d.prop.startsWith('--')) {
+        const onde = d.emRoot ? 'no :root, mas fora de uma variável' : 'fora do :root';
+        falhas.push(`${d.onde}  ${d.prop}: ${d.valor}  (cor solta ${cor} ${onde}; use var(--token))`);
+      } else if (!corDoToken.has(d.prop)) {
+        falhas.push(`${d.onde}  ${d.prop}: ${d.valor}  (${d.prop} não é um token do ${arqTokens})`);
+      } else if (corDoToken.get(d.prop) !== normalizarCor(d.valor)) {
+        falhas.push(`${d.onde}  ${d.prop}: ${d.valor}  (no ${arqTokens} o valor é ${corDoToken.get(d.prop)})`);
       }
     }
   }
-  for (const a of atributosDeCor) {
-    if (RE_COR.test(a.valor)) falhas.push(`${linha(a.pos)}: ${a.attr}="${a.valor}"  (cor solta em atributo HTML)`);
-    RE_COR.lastIndex = 0;
+  for (const m of htmlLimpo.matchAll(/\s(fill|stroke|color|bgcolor)\s*=\s*["']?([^"'\s>]*)/gi)) {
+    if (RE_COR_EXATA.test(m[2])) falhas.push(`${nomePagina}:${linhaDaPagina(m.index + 1)}  ${m[1]}="${m[2]}"  (cor solta em atributo HTML)`);
   }
-  registrar('cores', 'nenhuma cor literal fora do :root, e o :root só com valores dos tokens', falhas);
-}
-
-// 2. fontes
-{
-  const falhas = [];
-  const familias = (valor) =>
-    valor.split(',').map((f) => f.trim().replace(/^["']|["']$/g, '')).filter(Boolean);
-  for (const d of declaracoes) {
-    let valor = null;
-    if (d.prop === 'font-family') valor = d.valor;
-    else if (d.prop === 'font') {
-      const m = d.valor.match(/[\d.]+(?:px|rem|em|%|pt|vw|vh)(?:\s*\/\s*\S+)?\s+(.+)$/);
-      if (m) valor = m[1];
-    } else if (d.prop.startsWith('--') && /font/.test(d.prop) && !/size|weight|height|spacing/.test(d.prop)) {
-      valor = d.valor;
-    }
-    if (!valor || /var\(/.test(valor)) continue;
-    for (const f of familias(valor)) {
-      if (!fontesPermitidas.has(f.toLowerCase())) {
-        falhas.push(`${linha(d.pos)}: ${d.prop}: ${d.valor}  ("${f}" não está nos tokens)`);
-      }
-    }
-  }
-  const lista = fontesDosTokens.length ? [...new Set(fontesDosTokens)].join(', ') : 'nenhuma fonte nos tokens';
-  registrar('fontes', `font-family só com: ${lista} (mais as genéricas)`, falhas);
-}
-
-// 3. links
-{
-  const falhas = [];
-  for (const m of semComentarioHtml.matchAll(/<a\b[^>]*>/gi)) {
-    const tag = m[0];
-    const href = tag.match(/\shref\s*=\s*(["'])(.*?)\1/i) ?? tag.match(/\shref\s*=\s*([^\s>]+)/i);
-    const valor = href ? (href[2] ?? href[1]).trim() : null;
-    if (valor === null) falhas.push(`${linha(m.index)}: ${tag}  (link sem href)`);
-    else if (valor === '' || valor === '#') falhas.push(`${linha(m.index)}: ${tag}  (href vazio ou "#")`);
-    else if (/^javascript:/i.test(valor)) falhas.push(`${linha(m.index)}: ${tag}  (href com javascript:)`);
-  }
-  registrar('links', 'todo <a> com destino real', falhas);
-}
-
-// 4. variáveis
-{
   const declaradas = new Set(declaracoes.filter((d) => d.prop.startsWith('--')).map((d) => d.prop));
-  const falhas = [];
   for (const d of declaracoes) {
-    for (const m of d.valor.matchAll(/var\(\s*(--[-\w]+)/g)) {
-      if (!declaradas.has(m[1].toLowerCase())) {
-        falhas.push(`${linha(d.pos)}: ${d.prop}: ${d.valor}  (${m[1]} não foi declarada)`);
-      }
+    for (const m of d.valor.matchAll(/var\(\s*(--[-\w]+)\s*(,)?/g)) {
+      if (!declaradas.has(m[1]) && !m[2]) falhas.push(`${d.onde}  ${d.prop}: ${d.valor}  (${m[1]} não foi declarada)`);
     }
   }
-  registrar('variáveis', 'todo var(--x) usado está declarado', falhas);
+  registrar('Variáveis', 'toda cor vem de uma variável com nome e valor dos tokens; todo var() existe', falhas);
+}
+
+// 2. Fontes
+{
+  const falhas = [];
+  for (const d of declaracoes) {
+    let familias = null;
+    let peso = null;
+    if (d.prop === 'font-family') familias = d.valor;
+    else if (d.prop === 'font-weight') peso = d.valor;
+    else if (d.prop === 'font') {
+      const m = d.valor.match(/^(.*?)[\d.]+(?:px|rem|em|%|pt|vw|vh)(?:\s*\/\s*\S+)?\s+(.+)$/);
+      if (m) {
+        familias = m[2];
+        peso = m[1].match(/\b([1-9]00|bold|normal)\b/)?.[1] ?? null;
+      }
+    } else if (d.prop.startsWith('--') && /font/i.test(d.prop) && !/size|weight|height|spacing/i.test(d.prop)) {
+      familias = d.valor;
+    }
+    if (familias && fontesPermitidas.length) {
+      for (const f of familias.replace(/var\([^)]*\)/g, '').split(',').map(tirarAspas).filter(Boolean)) {
+        if (!fontesOk.has(f.toLowerCase())) falhas.push(`${d.onde}  ${d.prop}: ${d.valor}  ("${f}" não está entre as fontes permitidas)`);
+      }
+    }
+    if (peso && pesosPermitidos.length && !/var\(/.test(peso)) {
+      const n = { normal: '400', bold: '700' }[peso.trim()] ?? peso.trim();
+      if (!pesosPermitidos.includes(n)) falhas.push(`${d.onde}  ${d.prop}: ${d.valor}  (peso ${n} fora de ${pesosPermitidos.join(', ')})`);
+    }
+  }
+  const pesos = pesosPermitidos.length ? `; pesos ${pesosPermitidos.join(', ')}` : '';
+  if (!fontesPermitidas.length) {
+    registrar('Fontes', 'famílias permitidas', falhas, 'o tokens.json não tem fontes; passe --fontes Sora,Inter');
+  } else {
+    registrar('Fontes', `só ${fontesPermitidas.join(', ')} (mais as genéricas)${pesos}`, falhas);
+  }
+}
+
+// 3. Textos
+{
+  const falhas = [];
+  let pulado = null;
+  if (!opcoes.textos) pulado = 'precisa dos textos do frame; passe --textos textos.txt';
+  else if (ehCss) pulado = 'a entrada é um .css';
+  else {
+    const norm = (s) => s.replace(/\s+/g, ' ').trim();
+    const doFrame = ler(opcoes.textos).split('\n').map(norm).filter(Boolean);
+    const decod = (s) =>
+      s.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
+        .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(n)).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)));
+    const corpo = htmlLimpo.match(/<body\b[^>]*>([\s\S]*)<\/body>/i);
+    const inicio = corpo ? corpo.index + corpo[0].indexOf('>') + 1 : 0;
+    const miolo = apagar(apagar(corpo ? corpo[1] : htmlLimpo, /<script\b[\s\S]*?<\/script>/gi), /<style\b[\s\S]*?<\/style>/gi);
+    const nos = [];
+    for (const m of miolo.matchAll(/>([^<]+)</g)) {
+      const t = norm(decod(m[1]));
+      if (t) nos.push({ t, onde: `${nomePagina}:${linhaDaPagina(inicio + m.index + 1)}` });
+    }
+    const textoDaPagina = norm(nos.map((n) => n.t).join(' '));
+    for (const t of doFrame) if (!textoDaPagina.includes(t)) falhas.push(`frame: "${t}"  (não está na página)`);
+    for (const n of nos) if (!doFrame.some((t) => t.includes(n.t))) falhas.push(`${n.onde}  "${n.t}"  (não está no frame)`);
+  }
+  registrar('Textos', 'iguais aos do frame, palavra por palavra, sem texto a mais', falhas, pulado);
+}
+
+// 4. Links
+{
+  const falhas = [];
+  const decodificar = (s) =>
+    s.replace(/&#(\d+);?/g, (_, n) => String.fromCodePoint(n)).replace(/&#x([0-9a-f]+);?/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+      .replace(/&colon;/gi, ':').replace(/&amp;/gi, '&').replace(/[\u0000- ]/g, '');
+  const ids = new Set([...htmlLimpo.matchAll(/\sid\s*=\s*["']?([^"'\s>]+)/gi)].map((m) => m[1]));
+  const MODELO = /seu@email\.com|seu-perfil|TROQUE/i;
+  for (const m of htmlLimpo.matchAll(/<a\b[^>]*>/gi)) {
+    const tag = m[0];
+    const onde = `${nomePagina}:${linhaDaPagina(m.index)}`;
+    const h = tag.match(/\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+    if (!h) { falhas.push(`${onde}  ${tag}  (link sem href)`); continue; }
+    const valor = decodificar(h[1] ?? h[2] ?? h[3] ?? '');
+    const esquema = valor.match(/^([a-z][a-z0-9+.-]*):/i)?.[1]?.toLowerCase();
+    if (valor === '' || valor === '#') falhas.push(`${onde}  ${tag}  (href vazio ou "#")`);
+    else if (valor.startsWith('#') && !ids.has(valor.slice(1))) falhas.push(`${onde}  ${tag}  (âncora ${valor} sem elemento com esse id)`);
+    else if (esquema && !['http', 'https', 'mailto', 'tel'].includes(esquema)) falhas.push(`${onde}  ${tag}  (esquema ${esquema}: não é destino real)`);
+    else if (MODELO.test(valor)) falhas.push(`${onde}  ${tag}  (endereço do modelo, troque pelo seu)`);
+  }
+  registrar('Links', 'todo botão e link com destino real, sem # vazio', falhas);
+}
+
+// 5. Celular
+{
+  const falhas = [];
+  let pulado = null;
+  if (!ehCss && !/<meta[^>]+name\s*=\s*["']?viewport[^>]+width\s*=\s*device-width/i.test(htmlLimpo)) {
+    falhas.push(`${nomePagina}  (sem <meta name="viewport" content="width=device-width, initial-scale=1">)`);
+  }
+  for (const d of declaracoes) {
+    if (d.media && /max-width/i.test(d.media)) continue;
+    if (!['width', 'min-width', 'flex-basis'].includes(d.prop)) continue;
+    const px = d.valor.match(/^(\d+(?:\.\d+)?)px$/);
+    if (px && Number(px[1]) > 390) falhas.push(`${d.onde}  ${d.prop}: ${d.valor}  (largura fixa acima de 390 px: rolagem lateral no celular)`);
+  }
+  if (ehCss) pulado = null;
+  registrar('Celular', 'em 390 px, sem largura fixa que force rolagem lateral (leitura estática)', falhas, pulado);
 }
 
 // ---------- saída ----------
 
-console.log(`check-ds: ${arqHtml} contra ${arqTokens} (${tokens.length} tokens)\n`);
-let total = 0;
-for (const r of resultados) {
-  if (r.falhas.length === 0) {
-    console.log(`PASSA  ${r.nome}: ${r.descricao}`);
+console.log(`check-ds: ${nomePagina} contra ${arqTokens} (${tokens.length} tokens)\n`);
+let problemas = 0;
+let passaram = 0;
+resultados.forEach((r, i) => {
+  const rotulo = `${i + 1}. ${r.nome}`;
+  if (r.falhas.length) {
+    problemas += r.falhas.length;
+    console.log(`FALHA   ${rotulo}: ${r.descricao}`);
+    for (const f of r.falhas) console.log(`        ${f}`);
+  } else if (r.pulado) {
+    console.log(`PULADO  ${rotulo}: ${r.pulado}`);
   } else {
-    total += r.falhas.length;
-    console.log(`FALHA  ${r.nome}: ${r.descricao}`);
-    for (const f of r.falhas) console.log(`       ${f}`);
+    passaram++;
+    console.log(`PASSA   ${rotulo}: ${r.descricao}`);
   }
-}
-console.log(total === 0 ? '\nResultado: PASSA' : `\nResultado: FALHA (${total} ${total === 1 ? 'problema' : 'problemas'})`);
-process.exit(total === 0 ? 0 : 1);
+});
+const pulados = resultados.filter((r) => r.pulado && !r.falhas.length).length;
+const resumo = `${passaram} de ${resultados.length} passaram${pulados ? `, ${pulados} pulado${pulados > 1 ? 's' : ''}` : ''}`;
+console.log(problemas ? `\nResultado: FALHA, ${resumo} (${problemas} ${problemas === 1 ? 'problema' : 'problemas'})` : `\nResultado: PASSA, ${resumo}`);
+process.exit(problemas ? 1 : 0);

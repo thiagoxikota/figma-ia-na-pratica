@@ -9,9 +9,6 @@
     { "name": "color/text-muted", "type": "COLOR", "value": "#6c665f" },
     { "name": "space/1", "type": "FLOAT", "value": 8 },
     { "name": "space/2", "type": "FLOAT", "value": 16 },
-    { "name": "space/4", "type": "FLOAT", "value": 32 },
-    { "name": "radius/button", "type": "FLOAT", "value": 12 },
-    { "name": "font/heading", "type": "STRING", "value": "Sora" },
-    { "name": "font/body", "type": "STRING", "value": "Inter" }
+    { "name": "space/4", "type": "FLOAT", "value": 32 }
   ]
 }

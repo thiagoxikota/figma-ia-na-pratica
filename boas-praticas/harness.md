@@ -27,7 +27,8 @@ O DESIGN.md é uma parte. Ele diz como a tela deve ser. Sem teste, a regra é um
         |                                                        v
         |                                                  pull request
         |                                                  CI roda os mesmos
-        |                                                  testes + snapshot
+        |                                                  testes (snapshot
+        |                                                  opcional)
         |                                                        |
         +---- token novo? decide no Figma, exporta de novo <-----+
                                                            merge só com PASSA
@@ -38,7 +39,7 @@ O DESIGN.md é uma parte. Ele diz como a tela deve ser. Sem teste, a regra é um
 1. **Contexto.** `AGENTS.md` na raiz, com os comandos de teste e a regra "pronto quer dizer testado". `CLAUDE.md` importa o `AGENTS.md`. `DESIGN.md` com tokens, estados e a lista do que é proibido.
 2. **Ferramentas.** Conecte o Figma por MCP, para o agente ler o frame em vez de adivinhar por print. Instale a skill `revisar-design-system`.
 3. **Execução local.** `check-ds.mjs` e Stylelint rodando no terminal. O agente cola a saída na resposta.
-4. **Execução no PR.** O mesmo teste no CI, como check obrigatório para merge. Snapshot visual quando o layout estabilizar.
+4. **Execução no PR.** O mesmo teste no CI. Ele só bloqueia o merge depois que você marca o job como check obrigatório na regra da branch (Settings > Branches). Snapshot visual quando o layout estabilizar.
 
 ## Níveis de autonomia
 

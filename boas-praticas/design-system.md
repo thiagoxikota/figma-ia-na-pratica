@@ -5,7 +5,7 @@ O design system é o gabarito que o agente e o teste usam. Quanto mais explícit
 ## Tokens: primitivos e semânticos
 
 - **Primitivo** guarda o valor: `red/600 = #c8352b`, `gray/900 = #1f1c1a`. Não aparece no componente.
-- **Semântico** guarda a função e aponta para um primitivo: `color/text = {gray/900}`, `color/brand-primary = {red/600}`. É o que o código usa.
+- **Semântico** guarda a função e aponta para um primitivo: `color/text = {gray/900}`, `color/brand-primary = {red/600}`. É o que o código usa. O `check-ds.mjs` resolve esses apontamentos (aliases) no `tokens.json`.
 - Trocar o tema (claro, escuro, outra marca) muda o apontamento do semântico. O componente não muda.
 - No Figma: uma coleção de primitivos e uma de semânticos, com modos (Light, Dark) na semântica.
 
@@ -26,7 +26,7 @@ O design system é o gabarito que o agente e o teste usam. Quanto mais explícit
 ## Acessibilidade
 
 - Contraste de texto comum: 4,5:1 no mínimo. Texto grande (24 px, ou 18,66 px em negrito): 3:1. Componentes e ícones que informam: 3:1. (WCAG 2.2, critérios 1.4.3 e 1.4.11.)
-- Alvo de toque: 44 x 44 px como padrão do projeto. O mínimo da WCAG 2.2 no nível AA é 24 x 24 px (2.5.8); 44 px é o nível AAA (2.5.5) e o que as diretrizes de iOS pedem.
+- Alvo de toque: 44 x 44 px CSS como padrão do projeto. O mínimo da WCAG 2.2 no nível AA é 24 x 24 px CSS (2.5.8), com exceções (link dentro de texto corrido, espaçamento suficiente entre alvos); 44 px CSS é o nível AAA (2.5.5). A Apple pede 44 x 44 pt no iOS.
 - Cor não é a única pista: erro tem texto, não só vermelho.
 - Respeite `prefers-reduced-motion`.
 - Imagem com `alt` que descreve, ou `alt=""` se for decorativa.
@@ -40,7 +40,7 @@ O design system é o gabarito que o agente e o teste usam. Quanto mais explícit
 ## Do Figma para o CSS
 
 1. Variáveis no Figma (coleções e modos), ligadas às camadas. Cor solta na camada não vira token.
-2. Exporte as variáveis para `tokens.json`: o Figma Console MCP exporta em JSON (DTCG) e CSS; a API REST de variáveis do Figma também lê.
+2. Exporte as variáveis para `tokens.json`: o Figma Console MCP exporta em JSON (DTCG) e CSS, e o agente salva pelo Prompt 3b do workshop. A API REST de variáveis do Figma também lê, mas só para membro pleno de organização Enterprise.
 3. Gere o `:root` com uma variável CSS por token: `--color-surface: #ffffff;`.
 4. O código usa só `var(--color-surface)`. O `check-ds.mjs` e o Stylelint garantem.
 5. Token mudou no Figma: exporte de novo, o PR mostra a diferença, o CI confere.

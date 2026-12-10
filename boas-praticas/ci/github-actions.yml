@@ -1,18 +1,24 @@
-# Workflow de pull request: o design system vira gabarito. Código que não bate não entra.
+# Modelo de workflow de pull request: o design system vira gabarito.
+# Nesta pasta (boas-praticas/ci) ele NÃO roda: o GitHub só executa o que está em .github/workflows/.
+# O que roda de verdade neste repositório é .github/workflows/boas-praticas.yml, que testa os exemplos.
 #
-# Como usar no seu projeto:
-#   1. Copie este arquivo para .github/workflows/design-system.yml
-#   2. Copie testes/check-ds.mjs para scripts/check-ds.mjs
-#   3. Coloque tokens.json (exportado das variáveis do Figma) e stylelint.config.mjs na raiz
-#   4. Ajuste PAGINA e TOKENS abaixo se os seus arquivos tiverem outro nome
-#   5. No GitHub: Settings > Branches > regra para main > exija o check "design-system" para fazer merge
-#
-# Nesta pasta (boas-praticas/ci) o arquivo não roda: o GitHub só executa o que está em .github/workflows/.
+# Como usar no seu projeto (página estática com index.html):
+#   1. mkdir -p .github/workflows scripts
+#   2. Copie este arquivo para .github/workflows/design-system.yml
+#   3. Copie testes/check-ds.mjs para scripts/check-ds.mjs
+#   4. Na raiz: tokens.json (variáveis do Figma), textos.txt (textos do frame, um por linha)
+#      e stylelint.config.mjs
+#   5. npm install --save-dev stylelint postcss-html   (grava as versões no package-lock.json)
+#   6. Ajuste PAGINA, TOKENS, FONTES, PESOS, TEXTOS e ESTILOS abaixo
+#   7. Para o Playwright: copie testes/visual.spec.ts para a raiz e siga o bloco comentado no fim
+#   8. Para bloquear o merge: Settings > Branches > regra da main > exija o check "design-system".
+#      Sem isso, o job falha mas o merge continua liberado.
 
 name: design-system
 
 on:
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -20,6 +26,10 @@ permissions:
 env:
   PAGINA: index.html
   TOKENS: tokens.json
+  FONTES: Sora,Inter
+  PESOS: 400,600
+  TEXTOS: textos.txt
+  ESTILOS: "src/**/*.css"
 
 jobs:
   design-system:
@@ -30,22 +40,24 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
 
-      - name: check-ds (cores, fontes, links, variáveis)
-        run: node scripts/check-ds.mjs "$PAGINA" "$TOKENS"
+      - name: Dependências fixadas no package-lock.json
+        run: npm ci
 
-      - name: Stylelint (cor literal fora do :root)
-        run: |
-          npm install --no-save --no-audit --no-fund stylelint postcss-html
-          npx stylelint "**/*.{css,html}"
+      - name: check-ds (Variáveis, Fontes, Textos, Links, Celular)
+        run: node scripts/check-ds.mjs "$PAGINA" "$TOKENS" --fontes "$FONTES" --pesos "$PESOS" --textos "$TEXTOS"
+
+      - name: Stylelint (cor literal, gradiente, vidro, pílula)
+        run: npx stylelint "$PAGINA" "$ESTILOS" --allow-empty-input --ignore-pattern "playwright-report/**" --ignore-pattern "dist/**"
 
       # Opcional: snapshot visual em 390 e 1440 px.
-      # Antes de ligar, gere as referências no Linux e faça commit delas
-      # (npx playwright test --update-snapshots, rodando num container ou no próprio CI).
+      # Antes de ligar: npm install --save-dev @playwright/test, gere as referências no Linux
+      # (npx playwright test --update-snapshots, num container ou no próprio CI) e faça commit delas.
+      # O passo abaixo baixa o Chromium no runner do GitHub, não na sua máquina.
       #
       # - name: Playwright (snapshot visual)
       #   run: |
-      #     npm install --no-save --no-audit --no-fund @playwright/test
       #     npx playwright install --with-deps chromium
       #     npx playwright test
       #

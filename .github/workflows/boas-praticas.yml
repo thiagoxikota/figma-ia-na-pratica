@@ -1,0 +1,35 @@
+name: boas-praticas
+on:
+  push:
+    paths: ['boas-praticas/**', '.github/workflows/boas-praticas.yml']
+  pull_request:
+    paths: ['boas-praticas/**', '.github/workflows/boas-praticas.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exemplos:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: boas-praticas/testes
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: A cópia da skill é igual ao script
+        run: cmp check-ds.mjs ../skills/revisar-design-system/scripts/check-ds.mjs
+      - name: passa.html passa (código 0)
+        run: node check-ds.mjs exemplo/passa.html tokens.example.json --fontes Sora,Inter --pesos 400,600 --textos exemplo/textos.txt
+      - name: falha.html falha (código 1)
+        run: |
+          set +e
+          node check-ds.mjs exemplo/falha.html tokens.example.json --fontes Sora,Inter --pesos 400,600 --textos exemplo/textos.txt
+          codigo=$?
+          test "$codigo" -eq 1 || { echo "esperava código 1, veio $codigo"; exit 1; }
+      - name: Stylelint aprova passa.html e reprova falha.html
+        run: |
+          npm install --no-save --no-audit --no-fund stylelint@17 postcss-html
+          npx stylelint exemplo/passa.html
+          if npx stylelint exemplo/falha.html; then echo "falha.html deveria reprovar"; exit 1; fi

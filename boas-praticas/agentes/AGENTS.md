@@ -5,13 +5,14 @@
 ## Projeto
 
 - [Uma frase: o que é e para quem.]
-- Stack: [HTML e CSS puros | React + Vite | Next.js]. Não adicione biblioteca sem pedir.
+- Stack: [HTML e CSS puros]. Não adicione biblioteca sem pedir.
+- Este modelo é para página estática (HTML com CSS). O `check-ds.mjs` lê HTML (`<style>`, `style=""` e `<link>` locais) ou um `.css`; não lê JSX. Em React ou Next, rode no HTML gerado pelo build (por exemplo `dist/index.html`).
 - Comandos:
   - Instalar: `[npm install]`
   - Rodar: `[npm run dev]`
-  - Testar design system: `node scripts/check-ds.mjs index.html tokens.json`
-  - Lint de CSS: `npx stylelint "**/*.{css,html}"`
-  - Teste visual: `npx playwright test`
+  - Testar design system: `node scripts/check-ds.mjs index.html tokens.json --fontes Sora,Inter --pesos 400,600 --textos textos.txt`
+  - Lint de CSS: `npx stylelint index.html "src/**/*.css"`
+  - Teste visual (opcional): `npx playwright test`
 
 ## Design
 
@@ -24,7 +25,7 @@
 
 Antes de dizer "pronto", "feito" ou "corrigido":
 
-1. Rode `node scripts/check-ds.mjs index.html tokens.json`. Precisa terminar em `Resultado: PASSA`.
+1. Rode o teste de design system (comando acima). Precisa terminar em `Resultado: PASSA`. Item PULADO não conta como aprovado: diga qual ficou pulado e por quê.
 2. Rode o Stylelint. Precisa sair sem erro.
 3. Se mexeu em layout, rode o teste visual ou diga que não rodou.
 4. Na resposta, cole a saída real dos comandos. Se algo falhou e você não corrigiu, diga qual linha e por quê.

@@ -3,12 +3,11 @@ version: alpha
 name: Minha marca
 description: Regras de design que o agente lê antes de criar ou editar qualquer interface deste projeto.
 colors:
-  primary: "#c8352b"
+  brand-primary: "#c8352b"
   surface: "#ffffff"
   surface-alt: "#f5f3f0"
   text: "#1f1c1a"
   text-muted: "#6c665f"
-  on-text: "#ffffff"
 typography:
   display:
     fontFamily: Sora
@@ -41,13 +40,13 @@ spacing:
 components:
   button-primary:
     backgroundColor: "{colors.text}"
-    textColor: "{colors.on-text}"
+    textColor: "{colors.surface}"
     typography: "{typography.label}"
     rounded: "{rounded.button}"
     padding: 16px 32px
     height: 48px
   button-primary-hover:
-    backgroundColor: "{colors.primary}"
+    backgroundColor: "{colors.brand-primary}"
   link:
     textColor: "{colors.text}"
     typography: "{typography.label}"
@@ -55,7 +54,7 @@ components:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.text}"
   hero-title:
-    textColor: "{colors.primary}"
+    textColor: "{colors.brand-primary}"
     typography: "{typography.title}"
   hero-bio:
     textColor: "{colors.text-muted}"
@@ -69,7 +68,7 @@ components:
 
 > Modelo comentado. Troque os valores do bloco de cima pelos do seu Figma e reescreva cada seção com as suas decisões. Os blocos que começam com ">" explicam o que vai em cada parte; apague quando terminar.
 >
-> O formato segue o DESIGN.md do Google Labs (versão alpha): tokens em YAML no topo, explicação em Markdown embaixo. Os títulos das seções ficam em inglês porque é assim que o validador do formato reconhece a ordem. Para validar: `npx @google/design.md lint DESIGN.md`.
+> O formato segue o DESIGN.md do Google Labs (versão alpha): tokens em YAML no topo, explicação em Markdown embaixo. Os títulos das seções ficam em inglês porque é assim que o validador do formato reconhece a ordem. Para validar: `npx @google/design.md lint DESIGN.md`. Ele avisa "No 'primary' color defined": o aviso fica, porque aqui o nome segue a coleção Workshop Tokens do Figma (`color/brand-primary`).
 
 ## Overview
 
@@ -83,14 +82,13 @@ components:
 
 > Liste só os tokens que existem no Figma (variáveis). O código usa sempre a variável CSS, nunca o valor. Nome do token descreve a função (text, surface), não a aparência (red, light-gray).
 
-- **primary (#c8352b):** cor da marca (no Figma, `color/brand-primary`). Só no título profissional e no anel de foco. Não vira fundo de seção.
+- **brand-primary (#c8352b):** cor da marca. Só no título profissional, no hover do botão e no anel de foco. Não vira fundo de seção.
 - **surface (#ffffff):** fundo da página.
 - **surface-alt (#f5f3f0):** fundo da área de foto.
 - **text (#1f1c1a):** texto principal e fundo do botão.
 - **text-muted (#6c665f):** texto de apoio (bio).
-- **on-text (#ffffff):** texto sobre fundo `text`.
 - Contraste mínimo 4,5:1 para texto comum e 3:1 para texto grande (WCAG 2.2, critério 1.4.3).
-- Em CSS, cada token vira uma variável no `:root`: `color/brand-primary` no Figma vira `--color-brand-primary`.
+- Em CSS, cada token vira uma variável no `:root`: `color/brand-primary` no Figma vira `--color-brand-primary` (o `check-ds.mjs` também aceita `--brand-primary`, como no site reserva do kit).
 
 ## Typography
 
@@ -138,8 +136,8 @@ components:
 
 | Componente | Padrão | Hover | Foco (teclado) | Desativado |
 |---|---|---|---|---|
-| Botão principal | fundo `text`, texto `on-text`, raio `button`, altura mínima 44 px | fundo `primary` | anel 2 px `primary`, afastado 4 px | não existe nesta página |
-| Link | texto `text`, peso 600 | sublinhado, afastado 4 px | anel 2 px `primary` | não existe |
+| Botão principal | fundo `text`, texto `surface`, espaço 16 x 32 px, raio `button`, altura mínima 44 px | fundo `brand-primary` | anel 2 px `brand-primary`, afastado 4 px | não existe nesta página |
+| Link | texto `text`, peso 600 | sublinhado mais grosso | anel 2 px `brand-primary` | não existe |
 
 - Todo link tem destino real (`mailto:`, `https://`). Nunca `href="#"`.
 - Alvo de toque com 44 x 44 px no mínimo.
@@ -147,13 +145,13 @@ components:
 
 ## Do's and Don'ts
 
-> A lista que o agente lê antes de criar. Cada proibição é um sinal de AI slop que já apareceu. Veja `../anti-slop.md`.
+> A lista que o agente lê antes de criar. Cada proibição é um sinal de AI slop que já apareceu. Lista completa: https://github.com/thiagoxikota/figma-ia-na-pratica/blob/main/boas-praticas/anti-slop.md
 
 Faça:
 
 - Use só as variáveis do `:root`. Cor nova pede token novo no Figma primeiro.
 - Escreva os estados de hover e foco de todo elemento clicável.
-- Rode `node check-ds.mjs index.html tokens.json` e só diga "pronto" com PASSA.
+- Rode `node scripts/check-ds.mjs index.html tokens.json --fontes Sora,Inter --pesos 400,600 --textos textos.txt` e só diga "pronto" com PASSA.
 - Pergunte antes de mudar algo que não foi pedido.
 
 Não faça:
