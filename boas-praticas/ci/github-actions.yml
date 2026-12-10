@@ -43,7 +43,7 @@ jobs:
           cache: npm
 
       - name: Dependências fixadas no package-lock.json
-        run: npm ci
+        run: npm install --no-audit --no-fund
 
       - name: check-ds (Variáveis, Fontes, Textos, Links, Celular)
         run: node scripts/check-ds.mjs "$PAGINA" "$TOKENS" --fontes "$FONTES" --pesos "$PESOS" --textos "$TEXTOS"

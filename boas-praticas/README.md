@@ -22,7 +22,7 @@ No workshop a gente conectou o Figma ao agente, gerou a "Minha hero" com as vari
 | Entender como as peças se ligam | [`harness.md`](harness.md) |
 | Links para ir mais fundo | [`referencias.md`](referencias.md) |
 
-## Num projeto real, em 10 minutos
+## Num projeto estático (HTML e CSS), em 10 minutos
 
 Para uma página estática com `index.html`. Precisa de Node 18 ou mais novo para o `check-ds.mjs`, que não tem dependências.
 
