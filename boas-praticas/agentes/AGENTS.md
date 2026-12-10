@@ -1,6 +1,6 @@
 # AGENTS.md
 
-> Modelo de instruções de projeto. Copie para a raiz do repositório e troque o que está entre colchetes. O Codex, o Cursor e outros agentes leem este arquivo sozinho no início da sessão (padrão aberto, agents.md). Mantenha curto: regra que vale para tudo fica aqui; regra de design fica no DESIGN.md.
+> Modelo de instruções de projeto. Copie para a raiz do repositório e troque o que está entre colchetes. O Codex, o Cursor e outros agentes leem este arquivo sozinhos no início da sessão (padrão aberto, agents.md). Mantenha curto: regra que vale para tudo fica aqui; regra de design fica no DESIGN.md.
 
 ## Projeto
 
