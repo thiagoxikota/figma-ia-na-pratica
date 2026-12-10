@@ -48,7 +48,7 @@ Notebook da empresa que não deixa instalar programa não serve para a parte 2. 
 
 1. **Conta gratuita do Figma:** https://www.figma.com/signup (prefira a pessoal, não a do trabalho).
 2. **Conta gratuita do Claude:** https://claude.ai
-3. **Duplique o arquivo do exercício** para a sua conta: https://www.figma.com/community/file/1659374868260259462 . O molde fica na primeira página, **"Minha hero"**, no frame **"Minha hero"**. Ao lado dele está o **"Exemplo pronto: Thiago"**, a mesma hero já personalizada, para você ver aonde vai chegar. Duplicou antes e não tem essa página? Duplique de novo: ela é nova.
+3. **Duplique o arquivo do exercício** para a sua conta: abra o link https://www.figma.com/design/aV212CPkZcQVFr7Sa97BAr ("Figma + IA (Fora do Frame)") e use **Arquivo > Duplicar** (Duplicate). O molde fica na primeira página, **"Minha hero"**, no frame **"Minha hero"**. Ao lado dele está o **"Exemplo pronto: Thiago"**, a mesma hero já personalizada, para você ver aonde vai chegar. Duplicou antes e não tem essa página? Abra o link e use Duplicar de novo: ela é nova.
 4. **Baixe o ZIP:** https://github.com/thiagoxikota/figma-ia-na-pratica/archive/refs/tags/v5.zip . Descompacte e copie para a Área de Trabalho:
    - a pasta `meu-site-kit`. Ela tem o `meus-dados.txt`, o `DESIGN.md` (as regras do seu site), a pasta `reserva` e a pasta `meu-site`, vazia, onde o site vai entrar;
    - a pasta `handoff`, para o workshop seguinte, às 20h.
@@ -474,7 +474,7 @@ No Figma Desktop: **Plugins > Development > Import plugin from manifest** e cole
 | O Claude Desktop abre com "Não foi possível carregar as configurações do aplicativo" ("Unexpected non-whitespace character after JSON") | O arquivo de configuração ficou com texto sobrando, porque o Claude estava aberto durante a instalação. Rode o comando do instalador (v5) de novo: ele fecha o Claude, conserta o arquivo mantendo a chave e guarda uma cópia .bak |
 | O Claude não diz o nome do arquivo | Figma Desktop (não o navegador) com a sua cópia aberta e o plugin Figma Desktop Bridge rodando. Ele cai se o Figma dormir ou o arquivo fechar: rode de novo |
 | A chave venceu ou foi revogada | Crie outra (7 dias, só leitura em File content) e rode o instalador de novo |
-| Não tenho a página "Minha hero" | A sua cópia é antiga. Duplique o arquivo da Community de novo |
+| Não tenho a página "Minha hero" | A sua cópia é antiga. Abra o link do arquivo e use Duplicar de novo |
 | O prompt 1 mexeu no frame errado | Desfaça com Cmd+Z (Ctrl+Z no Windows). Selecione só o frame "Minha hero" e mande de novo |
 | O prompt 1 criou camadas novas ou desfez o Auto Layout | Desfaça com Cmd+Z (Ctrl+Z) e corrija à mão. Não gaste outra mensagem |
 | O título ficou ilegível no fundo escuro | Troque o valor de `color/brand-primary` à mão no painel de variáveis, por uma cor mais clara |
