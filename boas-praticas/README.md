@@ -39,9 +39,9 @@ Etapas a mais, fora dos 10 minutos: marcar o check como obrigatório na regra da
 |---|---|---|
 | 1. Variáveis | Nenhuma cor literal fora do `:root`; no `:root`, cada variável de cor com nome e valor de um token; todo `var()` sem fallback declarado | Cor por nome (`red`): o Stylelint pega |
 | 2. Fontes | Família só das permitidas (`--fontes` ou tokens com "font" no nome); peso só dos permitidos (`--pesos`) | Tamanho: o CSS usa `clamp()`, fluido, e não dá para comparar com um número do frame sem renderizar. O snapshot visual cobre. A coleção Workshop Tokens não tem fontes, por isso o `--fontes` |
-| 3. Textos | Com `--textos`, cada texto do frame está na página e não há texto a mais (pega slogan e sobretítulo) | Sem o `textos.txt`, o item sai PULADO: o script não lê o Figma |
+| 3. Textos | Com `--textos`, cada texto do frame está na página, o mesmo número de vezes, e não há texto a mais (pega slogan, sobretítulo e texto repetido) | Sem o `textos.txt`, o item sai PULADO: o script não lê o Figma |
 | 4. Links | Sem href ausente, vazio, "#" solto, âncora sem alvo, `javascript:` (mesmo codificado) ou o endereço de modelo do kit (`seu@email.com`, `seu-perfil`) | Se o endereço é o certo: só você sabe. Clique para conferir |
-| 5. Celular | `<meta name="viewport">` e nenhuma largura fixa acima de 390 px fora de `@media (max-width)` | Rolagem lateral real e texto cortado só aparecem renderizando: é o `visual.spec.ts`, que mede a largura em 390 px |
+| 5. Celular | `<meta name="viewport">` e nenhuma largura fixa acima de 390 px nas regras que valem em 390 px: `@media (min-width: 768px)` fica de fora, `@media (max-width: 1200px)` entra | Rolagem lateral real e texto cortado só aparecem renderizando: é o `visual.spec.ts`, que mede a largura em 390 px |
 
 PULADO não é PASSA. `Resultado: PASSA` quer dizer que os itens que rodaram passaram; não é a conformidade completa com o design system, que ainda pede o olho no Figma.
 

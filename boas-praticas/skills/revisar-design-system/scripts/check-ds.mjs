@@ -15,10 +15,10 @@
 //   2. Fontes     font-family só com as famílias permitidas (tokens com "font" no nome ou --fontes);
 //                 com --pesos, font-weight só com esses pesos. Tamanho não é conferido (ver README)
 //   3. Textos     com --textos (um texto do frame por linha), cada texto do frame está na página
-//                 e a página não tem texto que não está no frame
+//                 o mesmo número de vezes e a página não tem texto que não está no frame
 //   4. Links      todo <a> com destino real: sem href vazio, "#" solto, javascript: ou texto de modelo
 //   5. Celular    leitura estática do CSS: meta viewport e nenhuma largura fixa acima de 390 px
-//                 fora de @media. A prova completa é o visual.spec.ts (scrollWidth em 390 px)
+//                 nas regras que valem em 390 px (as de @media que não valem ali ficam de fora). A prova completa é o visual.spec.ts (scrollWidth em 390 px)
 //
 // tokens.json aceita:
 //   a) o que o Figma exporta: { "variables": [ { "name": "color/brand-primary", "type": "COLOR", "value": "#c8352b" } ] }
@@ -173,7 +173,7 @@ function indiceDeLinhas(texto) {
 
 const linhaDaPagina = indiceDeLinhas(pagina);
 const htmlLimpo = ehCss ? '' : apagar(pagina, /<!--[\s\S]*?-->/g);
-const declaracoes = []; // { prop, valor, valorSemTexto, onde, noRoot, emRoot, media }
+const declaracoes = []; // { prop, valor, valorSemTexto, onde, noRoot, emRoot, medias }
 const RE_DECL = /([-\w]+)\s*:\s*([^;{}]+?)\s*(?=;|}|$)/g;
 
 // Troca strings e url(...) por espaços: cor dentro de texto ou endereço não conta.
@@ -223,7 +223,7 @@ function lerCss(css, base, linhaDe, arquivo, inline = false) {
       onde: `${arquivo}:${linhaDe(base + pos)}`,
       emRoot: Boolean(root),
       noRoot: Boolean(root) && nivelEm(limpo, pos, root.abre) === 1, // direto no :root, não aninhado
-      media: medias.find((r) => pos > r.abre && pos < r.fecha)?.texto ?? null,
+      medias: medias.filter((r) => pos > r.abre && pos < r.fecha).map((r) => r.texto),
     });
   }
 }
@@ -345,9 +345,30 @@ const registrar = (nome, descricao, falhas, pulado = null) => resultados.push({ 
       const t = norm(decod(m[1]));
       if (t) nos.push({ t, onde: `${nomePagina}:${linhaDaPagina(inicio + m.index + 1)}` });
     }
-    const textoDaPagina = norm(nos.map((n) => n.t).join(' '));
-    for (const t of doFrame) if (!textoDaPagina.includes(t)) falhas.push(`frame: "${t}"  (não está na página)`);
-    for (const n of nos) if (!doFrame.some((t) => t.includes(n.t))) falhas.push(`${n.onde}  "${n.t}"  (não está no frame)`);
+    const juntar = (lista) => norm(lista.join(' '));
+    const quantas = (texto, parte) => texto.split(parte).length - 1;
+    const vezes = (n) => `${n} ${n === 1 ? 'vez' : 'vezes'}`;
+    const textoDoFrame = juntar(doFrame);
+    const textoDaPagina = juntar(nos.map((n) => n.t));
+    for (const t of new Set(doFrame)) {
+      const tem = quantas(textoDaPagina, t);
+      const pede = quantas(textoDoFrame, t);
+      if (!tem) falhas.push(`frame: "${t}"  (não está na página)`);
+      else if (tem < pede) falhas.push(`frame: "${t}"  (${vezes(pede)} no frame, ${vezes(tem)} na página)`);
+    }
+    const conhecidos = [];
+    for (const n of nos) {
+      if (doFrame.some((t) => t.includes(n.t))) conhecidos.push(n);
+      else falhas.push(`${n.onde}  "${n.t}"  (não está no frame)`);
+    }
+    // Texto repetido: conta só entre os conhecidos, para um texto a mais não virar duas falhas.
+    const textoConhecido = juntar(conhecidos.map((n) => n.t));
+    for (const t of new Set(conhecidos.map((n) => n.t))) {
+      const tem = quantas(textoConhecido, t);
+      const pede = quantas(textoDoFrame, t);
+      const onde = conhecidos.filter((n) => n.t === t).at(-1).onde;
+      if (tem > pede) falhas.push(`${onde}  "${t}"  (repetido: ${vezes(tem)} na página, ${vezes(pede)} no frame)`);
+    }
   }
   registrar('Textos', 'iguais aos do frame, palavra por palavra, sem texto a mais', falhas, pulado);
 }
@@ -376,6 +397,38 @@ const registrar = (nome, descricao, falhas, pulado = null) => resultados.push({ 
 }
 
 // 5. Celular
+
+const CELULAR = 390;
+
+// A condição de um @media vale numa tela de 390 px? O que o script não sabe ler conta como "vale":
+// na dúvida, a largura fixa é conferida em vez de passar calada.
+function valeNoCelular(condicao) {
+  const px = (n, unidade) => Number(n) * (unidade === 'px' ? 1 : 16);
+  const compara = { '<': (a, b) => a < b, '<=': (a, b) => a <= b, '>': (a, b) => a > b, '>=': (a, b) => a >= b, '=': (a, b) => a === b };
+  return condicao.toLowerCase().split(',').some((alternativa) => {
+    const q = alternativa.trim();
+    if (/\bor\b/.test(q)) return true;
+    const nega = /^not\b/.test(q);
+    if (!nega && /^(only\s+)?print\b/.test(q)) return false;
+    let vale = true;
+    let leuTudo = true;
+    for (const [, dentro] of q.matchAll(/\(([^()]*)\)/g)) {
+      const t = dentro.trim();
+      const antigo = t.match(/^(min|max)-width\s*:\s*([\d.]+)(px|em|rem)$/);
+      const depois = t.match(/^width\s*(<=|>=|<|>|=)\s*([\d.]+)(px|em|rem)$/);
+      const antes = t.match(/^([\d.]+)(px|em|rem)\s*(<=|>=|<|>|=)\s*width(?:\s*(<=|>=|<|>|=)\s*([\d.]+)(px|em|rem))?$/);
+      if (antigo) vale &&= compara[antigo[1] === 'min' ? '>=' : '<='](CELULAR, px(antigo[2], antigo[3]));
+      else if (depois) vale &&= compara[depois[1]](CELULAR, px(depois[2], depois[3]));
+      else if (antes) {
+        vale &&= compara[antes[3]](px(antes[1], antes[2]), CELULAR);
+        if (antes[4]) vale &&= compara[antes[4]](CELULAR, px(antes[5], antes[6]));
+      } else leuTudo = false;
+    }
+    if (nega) return /^not\s+print\b/.test(q) || !leuTudo || !vale;
+    return vale;
+  });
+}
+
 {
   const falhas = [];
   let pulado = null;
@@ -383,10 +436,10 @@ const registrar = (nome, descricao, falhas, pulado = null) => resultados.push({ 
     falhas.push(`${nomePagina}  (sem <meta name="viewport" content="width=device-width, initial-scale=1">)`);
   }
   for (const d of declaracoes) {
-    if (d.media && /max-width/i.test(d.media)) continue;
+    if (!d.medias.every((m) => valeNoCelular(m.replace(/^@media/i, '').replace(/\{$/, '')))) continue;
     if (!['width', 'min-width', 'flex-basis'].includes(d.prop)) continue;
     const px = d.valor.match(/^(\d+(?:\.\d+)?)px$/);
-    if (px && Number(px[1]) > 390) falhas.push(`${d.onde}  ${d.prop}: ${d.valor}  (largura fixa acima de 390 px: rolagem lateral no celular)`);
+    if (px && Number(px[1]) > CELULAR) falhas.push(`${d.onde}  ${d.prop}: ${d.valor}  (largura fixa acima de 390 px: rolagem lateral no celular)`);
   }
   if (ehCss) pulado = null;
   registrar('Celular', 'em 390 px, sem largura fixa que force rolagem lateral (leitura estática)', falhas, pulado);
